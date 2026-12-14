@@ -4,7 +4,7 @@ import {
 	findAllRoutes,
 	findRoute,
 } from "rou3";
-import type { Endpoint } from "./endpoint";
+import type { Endpoint, EndpointOptions } from "./endpoint";
 import { createEndpoint } from "./endpoint";
 import type { MiddlewareHandler } from "./middleware";
 import { generator, getHTML } from "./openapi";
@@ -13,8 +13,9 @@ import { assertMaxBodyBytes, getBody, isAPIError, isRequest } from "./utils";
 
 export interface RouterConfig {
 	/**
-	 * When true, rethrows unhandled errors from `onRequest`, middleware,
-	 * endpoints, and `onResponse` instead of converting them into a `Response`.
+	 * When true, rethrows unhandled errors from `onRequest`, `onRoute`,
+	 * middleware, endpoints, and `onResponse` instead of converting them
+	 * into a `Response`.
 	 *
 	 * @default false
 	 */
@@ -33,10 +34,11 @@ export interface RouterConfig {
 	/**
 	 * A callback to run before returning a response.
 	 *
-	 * Runs for endpoint responses and for error responses produced from
-	 * `onRequest`, middleware, or endpoints. Skipped when `onRequest` returns
-	 * a `Response` directly. If `onResponse` throws, the error goes through
-	 * `onError` and default error handling without invoking `onResponse` again.
+	 * Runs for endpoint responses, responses returned from `onRoute`, and
+	 * for error responses produced from `onRequest`, `onRoute`, middleware,
+	 * or endpoints. Skipped when `onRequest` returns a `Response` directly.
+	 * If `onResponse` throws, the error goes through `onError` and default
+	 * error handling without invoking `onResponse` again.
 	 */
 	onResponse?: (response: Response, request: Request) => any | Promise<any>;
 	/**
@@ -49,8 +51,33 @@ export interface RouterConfig {
 	 */
 	onRequest?: (request: Request) => any | Promise<any>;
 	/**
-	 * A callback to run when an error is thrown in `onRequest`, middleware,
-	 * an endpoint, or `onResponse`.
+	 * A callback to run after a route matches and before the body is parsed.
+	 *
+	 * Does not run on 404s or when an endpoint is invoked as a function.
+	 * Returning a `Response` skips parse, middleware, and the handler; the
+	 * response then passes through `onResponse`. Returning a `Request`
+	 * replaces the request used for parsing and the handler. Throwing
+	 * sends the error through `onError` and default error handling, and
+	 * the resulting error response passes through `onResponse`.
+	 *
+	 * The hook does not receive a body. Reading `request.body` here
+	 * consumes the stream before parse.
+	 */
+	onRoute?: (
+		request: Request,
+		route: {
+			path: string;
+			method: string;
+			params: Record<string, string>;
+			/**
+			 * Matched endpoint options (`disableBody`, `maxBodyBytes`, …)
+			 */
+			options: EndpointOptions;
+		},
+	) => Request | Response | void | Promise<Request | Response | void>;
+	/**
+	 * A callback to run when an error is thrown in `onRequest`, `onRoute`,
+	 * middleware, an endpoint, or `onResponse`.
 	 *
 	 * Returning a `Response` uses it as the HTTP response. Throwing an
 	 * `APIError` converts it to a `Response`; throwing any other error rejects
@@ -301,6 +328,17 @@ export const createRouter = <
 
 		const handler = route.data;
 
+		const onRouteRes = await config?.onRoute?.(request, {
+			path: handler.path,
+			method: request.method,
+			params: route.params ? { ...route.params } : {},
+			options: handler.options,
+		});
+		if (onRouteRes instanceof Response) {
+			return onRouteRes;
+		}
+		const routedRequest = isRequest(onRouteRes) ? onRouteRes : request;
+
 		// Determine which allowedMediaTypes to use: endpoint-level overrides router-level
 		const allowedMediaTypes =
 			handler.options.metadata?.allowedMediaTypes || config?.allowedMediaTypes;
@@ -310,22 +348,22 @@ export const createRouter = <
 			body = undefined;
 		} else if (handler.options.cloneRequest) {
 			body = await getBody(
-				request.clone(),
+				routedRequest.clone(),
 				allowedMediaTypes,
 				maxBodyBytes,
 				() => {
-					void request.body?.cancel().catch(() => {});
+					void routedRequest.body?.cancel().catch(() => {});
 				},
 			);
 		} else {
-			body = await getBody(request, allowedMediaTypes, maxBodyBytes);
+			body = await getBody(routedRequest, allowedMediaTypes, maxBodyBytes);
 		}
 		const context = {
 			path,
-			method: request.method as "GET",
-			headers: request.headers,
+			method: routedRequest.method as "GET",
+			headers: routedRequest.headers,
 			params: route.params ? { ...route.params } : {},
-			request: request,
+			request: routedRequest,
 			body,
 			query,
 			_flag: "router" as const,
