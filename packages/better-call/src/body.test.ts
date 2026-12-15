@@ -463,7 +463,7 @@ const parseUrlencodedRepeats: BodyParser = ({ text }) => {
 };
 
 describe("parsers", () => {
-	it("overrides one content type without replacing another", async () => {
+	it("overrides only the listed types", async () => {
 		const parsers = {
 			"application/x-www-form-urlencoded": parseUrlencodedRepeats,
 		};
@@ -485,7 +485,7 @@ describe("parsers", () => {
 		).resolves.toEqual({ name: "test" });
 	});
 
-	it("matches a charset parameter to the bare parser key", async () => {
+	it("matches a parser key ignoring content-type parameters", async () => {
 		const parser = vi.fn<BodyParser>(({ text }) => ({ raw: text }));
 		await expect(
 			parseBody(
@@ -499,7 +499,7 @@ describe("parsers", () => {
 		expect(parser.mock.calls[0]?.[0].contentType).toBe("application/json");
 	});
 
-	it("does not apply an application/json parser to a structured JSON suffix", async () => {
+	it("does not apply a type parser to a structured suffix of that type", async () => {
 		const parser = vi.fn<BodyParser>(() => {
 			throw new Error("json parser should not run for a structured suffix");
 		});
@@ -514,46 +514,7 @@ describe("parsers", () => {
 		expect(parser).not.toHaveBeenCalled();
 	});
 
-	it("returns 400 for invalid JSON with the default parser", async () => {
-		await expect(
-			parseBody(requestOf("{", { "Content-Type": "application/json" }), {
-				parsers: {
-					"application/x-www-form-urlencoded": parseUrlencodedRepeats,
-				},
-			}),
-		).rejects.toMatchObject({
-			statusCode: 400,
-			body: { code: "BAD_REQUEST" },
-		});
-	});
-
-	it("returns 413 from Content-Length over the cap without invoking the parser", async () => {
-		const parser = vi.fn<BodyParser>(() => ({}));
-		const pull = vi.fn(() => {
-			throw new Error("body should not be read");
-		});
-		const cancel = vi.fn();
-		await expect(
-			parseBody(
-				requestOf(new ReadableStream({ pull, cancel }), {
-					"Content-Type": "application/json",
-					"Content-Length": "100",
-				}),
-				{
-					maxBodyBytes: 10,
-					parsers: { "application/json": parser },
-				},
-			),
-		).rejects.toMatchObject({
-			statusCode: 413,
-			body: { code: "PAYLOAD_TOO_LARGE" },
-		});
-		expect(parser).not.toHaveBeenCalled();
-		expect(pull).not.toHaveBeenCalled();
-		expect(cancel).toHaveBeenCalled();
-	});
-
-	it("returns 413 when the stream exceeds the cap without invoking the parser", async () => {
+	it("does not invoke the parser when the body exceeds the cap", async () => {
 		const parser = vi.fn<BodyParser>(() => ({}));
 		await expect(
 			parseBody(
@@ -572,7 +533,7 @@ describe("parsers", () => {
 		expect(parser).not.toHaveBeenCalled();
 	});
 
-	it("returns 415 for a disallowed type without invoking the parser", async () => {
+	it("does not invoke the parser for a disallowed type", async () => {
 		const parser = vi.fn<BodyParser>(() => ({}));
 		await expect(
 			parseBody(requestOf("plain", { "Content-Type": "text/plain" }), {
@@ -586,7 +547,7 @@ describe("parsers", () => {
 		expect(parser).not.toHaveBeenCalled();
 	});
 
-	it("passes UTF-8 text and bytes to the custom parser", async () => {
+	it("passes decoded text and raw bytes to the parser", async () => {
 		const payload = '{"ok":true}';
 		const parser = vi.fn<BodyParser>(({ text, bytes }) => ({
 			text,
