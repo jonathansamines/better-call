@@ -628,11 +628,11 @@ const router = createRouter({
 
 **onRequest**: Runs before routing each request.
 
-- Returning a `Response` sends it immediately and skips both route handling and `onResponse`.
+- Returning a `Response` skips route handling. That response still passes through `onResponse`.
 - Returning a `Request` replaces the request passed to route handling, `onResponse`, and `onError`.
 - Throwing an error routes through `onError` and default error handling. Unless the error is rethrown, the resulting error response passes through `onResponse`.
 
-**onResponse**: Runs before returning a response for endpoint results and for error responses produced from `onRequest`, middleware, or endpoints.
+**onResponse**: Runs before returning a response for endpoint results, for a `Response` returned from `onRequest`, and for error responses produced from `onRequest`, middleware, or endpoints.
 
 - Returning a `Response` replaces the outgoing response.
 - Throwing an error routes through `onError` and default error handling, and `onResponse` is not called again.

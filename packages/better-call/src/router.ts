@@ -33,16 +33,16 @@ export interface RouterConfig {
 	/**
 	 * A callback to run before returning a response.
 	 *
-	 * Runs for endpoint responses and for error responses produced from
-	 * `onRequest`, middleware, or endpoints. Skipped when `onRequest` returns
-	 * a `Response` directly. If `onResponse` throws, the error goes through
-	 * `onError` and default error handling without invoking `onResponse` again.
+	 * Runs for endpoint responses, for a `Response` returned from `onRequest`,
+	 * and for error responses produced from `onRequest`, middleware, or
+	 * endpoints. If `onResponse` throws, the error goes through `onError` and
+	 * default error handling without invoking `onResponse` again.
 	 */
 	onResponse?: (response: Response, request: Request) => any | Promise<any>;
 	/**
 	 * A callback to run before routing a request.
 	 *
-	 * Returning a `Response` returns it immediately and skips routing and
+	 * Returning a `Response` skips routing; that response still passes through
 	 * `onResponse`. Returning a `Request` replaces the request passed
 	 * downstream. Throwing sends the error through `onError` and default error
 	 * handling, and the resulting error response passes through `onResponse`.
@@ -323,12 +323,13 @@ export const createRouter = <
 			try {
 				const onReq = await config?.onRequest?.(request);
 				if (onReq instanceof Response) {
-					return onReq;
+					response = onReq;
+				} else {
+					if (isRequest(onReq)) {
+						activeRequest = onReq;
+					}
+					response = await processRequest(activeRequest);
 				}
-				if (isRequest(onReq)) {
-					activeRequest = onReq;
-				}
-				response = await processRequest(activeRequest);
 			} catch (error) {
 				response = await handleError(error, activeRequest);
 			}

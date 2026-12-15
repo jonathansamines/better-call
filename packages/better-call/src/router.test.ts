@@ -1390,20 +1390,42 @@ describe("onRequest and onResponse callbacks", () => {
 		log.mockRestore();
 	});
 
-	it("returns an early onRequest Response without calling the endpoint or onResponse", async () => {
+	it("returns an early onRequest Response without calling the endpoint, and still runs onResponse", async () => {
 		const early = new Response("early", { status: 429 });
 		const endpointSpy = vi.fn(async () => "ok");
 		const endpoint = createEndpoint("/", { method: "GET" }, endpointSpy);
 		const onResponse = vi.fn();
+		const request = new Request("http://localhost");
 		const router = createRouter(
 			{ endpoint },
 			{ onRequest: () => early, onResponse },
 		);
 
-		const response = await router.handler(new Request("http://localhost"));
+		const response = await router.handler(request);
 		expect(response).toBe(early);
 		expect(endpointSpy).not.toHaveBeenCalled();
-		expect(onResponse).not.toHaveBeenCalled();
+		expect(onResponse).toHaveBeenCalledExactlyOnceWith(early, request);
+	});
+
+	it("lets onResponse replace an early onRequest Response", async () => {
+		const early = new Response("early", { status: 429 });
+		const replaced = new Response("replaced", { status: 418 });
+		const endpointSpy = vi.fn(async () => "ok");
+		const endpoint = createEndpoint("/", { method: "GET" }, endpointSpy);
+		const router = createRouter(
+			{ endpoint },
+			{
+				onRequest: () => early,
+				onResponse: (response) => {
+					expect(response).toBe(early);
+					return replaced;
+				},
+			},
+		);
+
+		const response = await router.handler(new Request("http://localhost"));
+		expect(response).toBe(replaced);
+		expect(endpointSpy).not.toHaveBeenCalled();
 	});
 
 	it("calls onError exactly once for an endpoint error when throwError is true", async () => {
