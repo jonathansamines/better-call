@@ -331,7 +331,7 @@ const createItem = createEndpoint("/item", {
 
 Use `parsers` when a built-in type should produce a different `ctx.body`, or when you want to parse a type that has no builtin. You can set it on the router, an endpoint, or both. Endpoint entries apply to that route only; types you do not list keep the [built-in parser](#media-types).
 
-Keys are media types without parameters, so `application/json; charset=utf-8` matches `application/json`. A suffix like `application/scim+json` still uses the built-in JSON parser unless you add that exact type.
+Keys are media types without parameters and are matched case-insensitively, so `application/json; charset=utf-8` matches `application/json`. A suffix like `application/scim+json` still uses the built-in JSON parser unless you add that exact type.
 
 The parser receives `{ request, contentType, text, bytes }` and its return value is `ctx.body`. The body has already been read, so do not read `request.body` again. `allowedMediaTypes` and `maxBodyBytes` still apply. `disableBody` skips parsing.
 

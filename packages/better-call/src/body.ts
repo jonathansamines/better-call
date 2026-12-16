@@ -187,10 +187,17 @@ function parserFor(
 	parsers: Record<string, BodyParser> | undefined,
 	mediaType: string,
 ): BodyParser | undefined {
-	if (!parsers || !Object.hasOwn(parsers, mediaType)) {
+	if (!parsers) {
 		return undefined;
 	}
-	return parsers[mediaType];
+	const normalized: Record<string, BodyParser> = {};
+	for (const key of Object.keys(parsers)) {
+		normalized[key.toLowerCase().trim()] = parsers[key]!;
+	}
+	if (!Object.hasOwn(normalized, mediaType)) {
+		return undefined;
+	}
+	return normalized[mediaType];
 }
 
 async function readBodyBytes(request: Request) {

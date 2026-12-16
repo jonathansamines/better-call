@@ -485,6 +485,19 @@ describe("parsers", () => {
 		).resolves.toEqual({ name: "test" });
 	});
 
+	it("matches a mixed-case parser key", async () => {
+		const parser = vi.fn<BodyParser>(({ text }) => ({ raw: text }));
+		await expect(
+			parseBody(
+				requestOf('{"name":"test"}', {
+					"Content-Type": "application/json",
+				}),
+				{ parsers: { "Application/JSON": parser } },
+			),
+		).resolves.toEqual({ raw: '{"name":"test"}' });
+		expect(parser).toHaveBeenCalledOnce();
+	});
+
 	it("matches a parser key ignoring content-type parameters", async () => {
 		const parser = vi.fn<BodyParser>(({ text }) => ({ raw: text }));
 		await expect(

@@ -1499,7 +1499,7 @@ describe("error handling", () => {
 				{
 					method: "POST",
 					parsers: {
-						"application/x-www-form-urlencoded": ({ text }) => ({
+						"Application/X-WWW-Form-Urlencoded": ({ text }) => ({
 							raw: text,
 						}),
 					},

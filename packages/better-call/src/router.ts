@@ -102,10 +102,11 @@ export interface RouterConfig {
 	/**
 	 * Replace how this router parses specific Content-Types.
 	 *
-	 * Keys are media types without parameters. Each key replaces the
-	 * built-in parser for that type only. Endpoint `parsers` overlay
-	 * the same keys for that route. `*+json` types stay on the built-in
-	 * JSON parser unless that exact type is set.
+	 * Keys are media types without parameters. Matching is
+	 * case-insensitive. Each key replaces the built-in parser for
+	 * that type only. Endpoint `parsers` overlay the same keys for
+	 * that route. `*+json` types stay on the built-in JSON parser
+	 * unless that exact type is set.
 	 *
 	 * The return value is `ctx.body`. Do not read `request.body`.
 	 * Has no effect when `disableBody` is true.
